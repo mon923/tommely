@@ -1,0 +1,104 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const notesInput = document.getElementById('notes-input');
+    const generateButton = document.getElementById('generate-button');
+    const flashcardContainer = document.getElementById('flashcard-container');
+
+    // --- Core Logic: The "Simulated AI" ---
+    function generateFlashcards(text) {
+        const sentences = text
+            .split(/[.?!]+/) // Split text by sentence-ending punctuation
+            .map(s => s.trim())
+            .filter(s => s.length > 15); // Ignore very short fragments
+
+        const flashcards = [];
+        const keywordPatterns = [
+            { trigger: 'is the process', questionTemplate: 'What is [KEYWORD]?' },
+            { trigger: 'are the main', questionTemplate: 'What are the main [KEYWORD]?' },
+            { trigger: 'known as', questionTemplate: 'What is something known as [KEYWORD]?' },
+            { trigger: 'is a type of', questionTemplate: 'What is [KEYWORD] a type of?' },
+        ];
+
+        sentences.forEach(sentence => {
+            // A very simple tokenization: find the first noun phrase after a common trigger
+            for (const pattern of keywordPatterns) {
+                const triggerIndex = sentence.toLowerCase().indexOf(pattern.trigger);
+
+                if (triggerIndex !== -1) {
+                    // Extract the text *before* the trigger as the potential KEYWORD/Concept
+                    let potentialKeyword = sentence.substring(0, triggerIndex).trim();
+
+                    // Simple cleaning: remove common connecting words like 'The', 'A', 'An' from the start
+                    if (potentialKeyword.toLowerCase().startsWith('the ')) {
+                        potentialKeyword = potentialKeyword.substring(4);
+                    }
+                    if (potentialKeyword.toLowerCase().startsWith('a ')) {
+                        potentialKeyword = potentialKeyword.substring(2);
+                    }
+                    
+                    // Simple logic to set the QUESTION and ANSWER
+                    const question = pattern.questionTemplate.replace('[KEYWORD]', potentialKeyword);
+                    const answer = sentence; // The original sentence serves as the answer
+
+                    flashcards.push({ question: question, answer: answer });
+                    
+                    // Stop after generating one question per sentence for simplicity
+                    return; 
+                }
+            }
+
+            // Fallback for simple definition: find a capitalized word
+            const words = sentence.split(/\s+/);
+            const capitalizedWord = words.find(word => word.length > 1 && word[0] === word[0].toUpperCase() && word[1] !== word[1].toUpperCase());
+            
+            if (capitalizedWord) {
+                flashcards.push({
+                    question: `Define or explain **${capitalizedWord.replace(/[.,;:]/g, '')}**.`,
+                    answer: sentence
+                });
+            }
+        });
+
+        return flashcards;
+    }
+
+
+    // --- UI/Event Handlers ---
+    function renderFlashcards(cards) {
+        flashcardContainer.innerHTML = ''; // Clear previous cards
+
+        if (cards.length === 0) {
+            flashcardContainer.innerHTML = '<p class="placeholder-text">Could not generate any flashcards. Try more detailed notes!</p>';
+            return;
+        }
+
+        cards.forEach((card, index) => {
+            const cardElement = document.createElement('div');
+            cardElement.className = 'flashcard';
+            cardElement.innerHTML = `
+                <h3>Flashcard ${index + 1}</h3>
+                <p><strong>Q:</strong> ${card.question}</p>
+                <p class="answer"><strong>A:</strong> ${card.answer}</p>
+            `;
+
+            // Toggle answer visibility when card is clicked
+            cardElement.addEventListener('click', () => {
+                const answerElement = cardElement.querySelector('.answer');
+                answerElement.style.display = answerElement.style.display === 'none' || answerElement.style.display === '' ? 'block' : 'none';
+            });
+
+            flashcardContainer.appendChild(cardElement);
+        });
+    }
+
+    generateButton.addEventListener('click', () => {
+        const notes = notesInput.value.trim();
+        
+        if (notes.length < 50) {
+            alert("Please enter a more substantial amount of notes (at least 50 characters) to generate flashcards.");
+            return;
+        }
+
+        const cards = generateFlashcards(notes);
+        renderFlashcards(cards);
+    });
+});
